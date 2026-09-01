@@ -232,6 +232,14 @@ examples:
     args = parser.parse_args()
     symbol = args.symbol.upper().strip()
 
+    # When --json is used, redirect all print() calls to stderr so that
+    # only the JSON ends up on stdout (captured by collect_and_upload.py).
+    if args.json_output:
+        _stdout = sys.stdout
+        sys.stdout = sys.stderr
+    else:
+        _stdout = None
+
     try:
         spot_price = get_stock_price(symbol)
     except requests.exceptions.HTTPError as e:
@@ -330,7 +338,8 @@ examples:
             'num_expirations': num_expirations,
             'results': results,
         }
-        print(json.dumps(json_output, indent=2))
+        _stdout.write(json.dumps(json_output, indent=2))
+        _stdout.write('\n')
 
 
 if __name__ == '__main__':

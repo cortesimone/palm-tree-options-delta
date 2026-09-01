@@ -69,7 +69,13 @@ def run_straddle_script(symbol):
         print(f'  stderr: {result.stderr.strip() or "(none)"}')
         print(f'  stdout: {result.stdout.strip() or "(none)"}')
         sys.exit(1)
-    return result.stdout
+    
+    # Debug: show captured output
+    stdout_text = result.stdout.strip()
+    print(f'  straddle stdout ({len(stdout_text)} bytes): {stdout_text[:200]}')
+    print(f'  straddle stderr ({len(result.stderr.strip())} bytes): {result.stderr.strip()[:200]}')
+    
+    return stdout_text
 
 
 def main():
