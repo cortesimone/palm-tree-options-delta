@@ -293,17 +293,20 @@ examples:
             result = get_atm_straddle(symbol, exp, spot_price)
             time.sleep(0.2)
         except requests.exceptions.RequestException as e:
-            print(f'{exp:>12}  {dte:>5}  {"-":>11}  {"-":>8}  {"-":>8}  error: {e}')
+            print(f'{exp:>12}  {dte:>5}  {"-":>11}  {"-":>8}  {"-":>8}  error: {e}',
+                  file=sys.stderr)
             continue
 
         if result is None:
-            print(f'{exp:>12}  {dte:>5}  {"N/A":>11}  {"N/A":>8}  {"N/A":>8}  {"N/A":>10}')
+            print(f'{exp:>12}  {dte:>5}  {"N/A":>11}  {"N/A":>8}  {"N/A":>8}  {"N/A":>10}',
+                  file=sys.stderr)
             continue
 
         print(
             f'{exp:>12}  {dte:>5}  {result["strike"]:>11.2f}  '
             f'{result["call"]:>8.2f}  {result["put"]:>8.2f}  '
-            f'{result["straddle"]:>10.2f}'
+            f'{result["straddle"]:>10.2f}',
+            file=sys.stderr,
         )
         results.append({
             'expiration': exp,
@@ -314,9 +317,10 @@ examples:
             'straddle': round(result['straddle'], 2),
         })
 
-    print()
-    print(f'Underlying: {symbol} @ ${spot_price:.2f}')
-    print(f'Straddle = ATM call mid + ATM put mid  (latestQuote bid/ask)')
+    if not args.json_output:
+        print()
+        print(f'Underlying: {symbol} @ ${spot_price:.2f}')
+        print(f'Straddle = ATM call mid + ATM put mid  (latestQuote bid/ask)')
 
     if args.json_output:
         json_output = {
