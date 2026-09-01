@@ -4,9 +4,11 @@ CLI tools for equity options research via the Alpaca Markets API: find puts near
 
 ## Quick Start
 
-### 1. Install dependencies
+### 1. Set up virtual environment
 
 ```bash
+python3 -m venv .venv
+source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
@@ -126,6 +128,52 @@ bash check_market_and_upload.sh
 
 Checks if the Alpaca market is open, and if so, runs `upload_to_sheet.py` with the configured symbol/delta/count. Designed for cron jobs. Logs to `market_check.log`.
 
+### Unified collect + upload
+
+```bash
+python3 collect_and_upload.py [SYMBOL]
+```
+
+| Flag | Description |
+|------|-------------|
+| `--tab NAME` | Target tab name (default: `CSP`) |
+| `--spreadsheet-id ID` | Google Spreadsheet ID (overrides env var) |
+
+```bash
+# Upload default symbol (SPCX) to CSP tab
+python3 collect_and_upload.py
+
+# Upload TSLA data
+python3 collect_and_upload.py TSLA
+
+# Upload to specific tab/spreadsheet
+python3 collect_and_upload.py AAPL --tab OPTIONS --spreadsheet-id "1ABC...xyz"
+```
+
+Collects three data sections into one tab:
+1. **Next Friday** — put options near target delta (default: -0.18, 4 results)
+2. **Following Friday** — same criteria, next expiration
+3. **ATM straddles** — straddle prices across upcoming expirations
+
+Uploads all sections at once, appending a CET timestamp. Designed for cron automation.
+
+---
+
+## Running
+
+Always use the virtual environment:
+
+```bash
+source .venv/bin/activate
+python3 <script> ...
+```
+
+Or run directly without activating:
+
+```bash
+.venv/bin/python3 <script> ...
+```
+
 ---
 
 ## Configuration
@@ -166,9 +214,9 @@ Override via environment variables or `.env.production`.
 ├── secrets/
 │   ├── .env                  # Credentials (gitignored)
 │   └── google-credentials.json  # Google service account (gitignored)
-├── atm_straddle.py           # ATM straddle calculator
+├── collect_and_upload.py     # Unified: collect puts + straddles + upload
 ├── find_near_delta_puts.py   # Find puts near target delta
-├── upload_to_sheet.py        # Upload results to Google Sheets
+├── upload_to_sheet.py        # Upload results to Google Sheets (single section)
 ├── check_market_and_upload.sh  # Cron job: check market + upload
 └── requirements.txt
 ```
