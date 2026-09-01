@@ -26,4 +26,9 @@ secrets/
 # Virtual environment
 .venv/
 
+# Python bytecode cache
+__pycache__/
+*.pyc
+*.pyo
+
 market_check.log
