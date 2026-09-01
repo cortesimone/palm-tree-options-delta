@@ -28,6 +28,7 @@ Usage:
 """
 
 import argparse
+import json
 import os
 import re
 import subprocess
@@ -294,7 +295,63 @@ def build_section_values(columns, rows, metadata, section_label=None):
     return values
 
 
-def upload_sections_to_sheet(sheets_service, spreadsheet_id, sheet_name, sections):
+def parse_straddle_output(output):
+    """Parse the JSON output from atm_straddle.py --json into structured data.
+
+    Returns:
+        columns: list of column names
+        rows: list of dicts, one per row
+        metadata: dict with underlying, spot_price
+    """
+    output = output.strip()
+    try:
+        data = json.loads(output)
+    except json.JSONDecodeError:
+        print('Could not parse JSON output from atm_straddle.py')
+        sys.exit(1)
+
+    columns = ['Expiration', 'DTE', 'ATM Strike', 'Call', 'Put', 'Straddle']
+    rows = []
+    for r in data.get('results', []):
+        rows.append({
+            'expiration': r.get('expiration', ''),
+            'dte': r.get('dte', ''),
+            'atm_strike': r.get('atm_strike', ''),
+            'call': r.get('call', ''),
+            'put': r.get('put', ''),
+            'straddle': r.get('straddle', ''),
+        })
+
+    metadata = {
+        'underlying': data.get('underlying', ''),
+        'spot_price': data.get('spot_price', ''),
+    }
+
+    return columns, rows, metadata
+
+
+def build_straddle_section_values(columns, rows, metadata):
+    """Build sheet rows for the ATM straddles section."""
+    values = []
+    underlying = metadata.get('underlying', '')
+    spot = metadata.get('spot_price', '')
+
+    values.append(['ATM Straddles'])
+    values.append([])
+    values.append(columns)
+    for row in rows:
+        values.append([
+            row.get('expiration', ''),
+            row.get('dte', ''),
+            row.get('atm_strike', ''),
+            row.get('call', ''),
+            row.get('put', ''),
+            row.get('straddle', ''),
+        ])
+    return values
+
+
+def upload_sections_to_sheet(sheets_service, spreadsheet_id, sheet_name, sections, straddle_section=None):
     """Overwrite one tab with one or more expiration sections stacked vertically.
 
     sections: list of dicts with keys columns, rows, metadata, label (optional)
@@ -321,6 +378,17 @@ def upload_sections_to_sheet(sheets_service, spreadsheet_id, sheet_name, section
         values.extend(section_values)
         total_rows += len(section['rows'])
 
+    if straddle_section:
+        values.append([])
+        values.append([])
+        straddle_values = build_straddle_section_values(
+            straddle_section['columns'],
+            straddle_section['rows'],
+            straddle_section['metadata'],
+        )
+        values.extend(straddle_values)
+        total_rows += len(straddle_section['rows'])
+
     sheets_service.spreadsheets().values().update(
         spreadsheetId=spreadsheet_id,
         range=_sheet_range(sheet_name, 'A1'),
@@ -338,7 +406,10 @@ def upload_sections_to_sheet(sheets_service, spreadsheet_id, sheet_name, section
         body={'values': timestamp_values},
     ).execute()
 
-    print(f'  Uploaded {total_rows} rows ({len(sections)} section(s)) to tab "{sheet_name}"')
+    section_count = len(sections)
+    if straddle_section:
+        section_count += 1
+    print(f'  Uploaded {total_rows} rows ({section_count} section(s)) to tab "{sheet_name}"')
     return True
 
 

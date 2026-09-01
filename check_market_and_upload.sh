@@ -38,6 +38,7 @@ CRON_SYMBOL="$(read_config cron_symbol)"
 CRON_TARGET_DELTA="$(read_config cron_target_delta)"
 CRON_COUNT="$(read_config cron_count)"
 CRON_USE_BOTH="$(read_config cron_use_both)"
+CRON_USE_FULL_COLLECT="$(read_config cron_use_full_collect)"
 
 log() {
     local timestamp
@@ -87,6 +88,15 @@ cd "${SCRIPT_DIR}"
 UPLOAD_CMD="${PYTHON} upload_to_sheet.py ${CRON_SYMBOL} ${CRON_TARGET_DELTA} ${CRON_COUNT}"
 if [[ "${CRON_USE_BOTH}" == "True" || "${CRON_USE_BOTH}" == "true" || "${CRON_USE_BOTH}" == "1" ]]; then
     UPLOAD_CMD="${UPLOAD_CMD} --both"
+fi
+
+# Use full collect script if enabled
+if [[ "${CRON_USE_FULL_COLLECT}" == "True" || "${CRON_USE_FULL_COLLECT}" == "true" || "${CRON_USE_FULL_COLLECT}" == "1" ]]; then
+    UPLOAD_CMD="${PYTHON} collect_and_upload.py ${CRON_SYMBOL}"
+    TAB="$(read_config gsheet_tab_name)"
+    if [[ -n "${TAB}" ]]; then
+        UPLOAD_CMD="${UPLOAD_CMD} --tab ${TAB}"
+    fi
 fi
 
 ${UPLOAD_CMD} >> "${LOG_FILE}" 2>&1 && \

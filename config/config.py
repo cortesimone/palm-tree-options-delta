@@ -188,6 +188,12 @@ class AppConfig:
         return val.lower() in ('true', '1', 'yes')
 
     @property
+    def cron_use_full_collect(self):
+        """Whether cron uses the full collect_and_upload.py script."""
+        val = os.environ.get('CRON_USE_FULL_COLLECT', 'False')
+        return val.lower() in ('true', '1', 'yes')
+
+    @property
     def alpaca_headers(self):
         return {
             'APCA-API-KEY-ID': self._api_key,

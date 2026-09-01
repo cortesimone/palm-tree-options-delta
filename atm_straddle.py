@@ -16,6 +16,7 @@ Usage:
 """
 
 import argparse
+import json
 import sys
 import time
 from collections import defaultdict
@@ -226,6 +227,8 @@ examples:
         """,
     )
     parser.add_argument('symbol', help='Stock ticker symbol')
+    parser.add_argument('--json', action='store_true', dest='json_output',
+                        help='Output results as JSON instead of table')
     args = parser.parse_args()
     symbol = args.symbol.upper().strip()
 
@@ -279,13 +282,9 @@ examples:
     selected = expirations[:num_expirations]
 
     print(f'Cadence: {cadence} -> showing next {num_expirations} expiration(s)\n')
-    print(
-        f'{"Expiration":>12}  {"DTE":>5}  {"ATM Strike":>11}  '
-        f'{"Call":>8}  {"Put":>8}  {"Straddle":>10}'
-    )
-    print('-' * 66)
 
     today = datetime.now().date()
+    results = []
     for exp in selected:
         exp_date = datetime.strptime(exp, '%Y-%m-%d').date()
         dte = (exp_date - today).days
@@ -306,10 +305,28 @@ examples:
             f'{result["call"]:>8.2f}  {result["put"]:>8.2f}  '
             f'{result["straddle"]:>10.2f}'
         )
+        results.append({
+            'expiration': exp,
+            'dte': dte,
+            'atm_strike': round(result['strike'], 2),
+            'call': round(result['call'], 2),
+            'put': round(result['put'], 2),
+            'straddle': round(result['straddle'], 2),
+        })
 
     print()
     print(f'Underlying: {symbol} @ ${spot_price:.2f}')
     print(f'Straddle = ATM call mid + ATM put mid  (latestQuote bid/ask)')
+
+    if args.json_output:
+        json_output = {
+            'underlying': symbol,
+            'spot_price': round(spot_price, 2),
+            'cadence': cadence,
+            'num_expirations': num_expirations,
+            'results': results,
+        }
+        print(json.dumps(json_output, indent=2))
 
 
 if __name__ == '__main__':
