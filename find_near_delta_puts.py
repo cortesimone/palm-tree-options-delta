@@ -38,13 +38,16 @@ def get_stock_price(symbol):
 
 def format_option_symbol(symbol_str):
     """Parse an Alpaca option symbol into components.
-    Format: TSLA + YYMMDD + C/P + 8-digit strike = 4 + 6 + 1 + 8 = 19 chars
+    Format: TICKER + YYMMDD + C/P + 8-digit strike
+    Total length varies: 2-char ticker = 17, 3-char = 18, 4-char = 19, etc.
+    Strike is always the last 8 characters, type is always 1 char before that,
+    expiration is always 6 chars before that.
     """
     raw = symbol_str
-    underlying = raw[:-15]
-    expiration = raw[-15:-9]
-    option_type = raw[-9:-8]
     strike_raw = raw[-8:]
+    option_type = raw[-9:-8]
+    expiration = raw[-15:-9]
+    underlying = raw[:-15]
     strike = int(strike_raw) / 1000
     return underlying, expiration, option_type, strike
 
@@ -116,7 +119,7 @@ def fetch_puts_with_greeks(symbol, exp_date, spot_price):
         expected_exp = exp_date[2:10].replace('-', '')
 
         for sym, snap in puts.items():
-            if len(sym) < 19:
+            if len(sym) < 16:
                 continue
             if sym[-9:-8] != 'P':
                 continue
