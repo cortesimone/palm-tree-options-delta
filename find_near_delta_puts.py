@@ -249,7 +249,7 @@ examples:
         delta_str = f'{delta:.4f}'
         theta_str = f'{theta:.4f}' if isinstance(theta, (int, float)) else 'n/a'
         premium_str = f'{premium:.2f}' if isinstance(premium, (int, float)) else 'n/a'
-        exp_display = f'{exp_raw[:2]}-{exp_raw[2:4]}-{exp_raw[4:6]}'
+        exp_display = f'20{exp_raw[:2]}-{exp_raw[2:4]}-{exp_raw[4:6]}'
 
         print(f'{strike:>10.2f}  {delta_str:>8}  {theta_str:>10}  {premium_str:>10}  {exp_display:>12}  {sym}')
 
