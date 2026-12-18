@@ -61,3 +61,56 @@ def next_friday_skip_today(skip: int = 0) -> datetime:
         target = today + timedelta(days=days_until_friday)
 
     return target + timedelta(weeks=skip)
+
+
+def _week_key(day):
+    iso = day.isocalendar()
+    return (iso[0], iso[1])
+
+
+def resolve_friday_expiration(target: datetime, available_dates: list[str] | None,
+                              today: datetime | None = None) -> datetime:
+    """Return a listed expiration for a calendar Friday.
+
+    Uses *target* when that Friday is listed and still in the future.
+    When the Friday is missing (exchange holiday), uses the last listed
+    expiration in the same ISO week that is still after today. Otherwise
+    uses the next week's last listed expiration.
+    """
+    if not available_dates:
+        return target
+
+    target_day = target.date()
+    today_day = (today or datetime.now()).date()
+    listed = []
+    for raw in available_dates:
+        try:
+            listed.append(datetime.strptime(raw, '%Y-%m-%d').date())
+        except (ValueError, TypeError):
+            continue
+    if not listed:
+        return target
+
+    if target_day in listed and target_day > today_day:
+        return datetime.combine(target_day, target.time())
+
+    target_week = _week_key(target_day)
+    same_week = [
+        day for day in listed
+        if _week_key(day) == target_week and today_day < day <= target_day
+    ]
+    if same_week:
+        return datetime.combine(max(same_week), target.time())
+
+    endings = {}
+    for day in listed:
+        if day <= today_day:
+            continue
+        key = _week_key(day)
+        if key not in endings or day > endings[key]:
+            endings[key] = day
+    future = [day for key, day in endings.items() if key > target_week]
+    if future:
+        return datetime.combine(min(future), target.time())
+
+    return target

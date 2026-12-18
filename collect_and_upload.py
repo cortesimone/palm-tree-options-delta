@@ -49,10 +49,10 @@ def run_find_script(symbol, target_delta, count, skip_weeks=0, exp_date=None):
 
     result = subprocess.run(cmd, capture_output=True, text=True, cwd=str(SCRIPT_DIR))
     if result.returncode != 0:
-        print(f'Error running find_near_delta_puts.py:')
+        print('Error running find_near_delta_puts.py:')
         print(f'  stderr: {result.stderr.strip() or "(none)"}')
         print(f'  stdout: {result.stdout.strip() or "(none)"}')
-        sys.exit(1)
+        return None
     return result.stdout
 
 
@@ -118,38 +118,29 @@ examples:
     creds = get_service_credentials()
     sheets_service = build('sheets', 'v4', credentials=creds)
 
-    # Collect delta puts for next Friday
-    print('--- Collecting delta puts: Next Friday ---')
-    puts_output_1 = run_find_script(symbol, target_delta, count, skip_weeks=0)
-    columns_1, rows_1, metadata_1 = parse_table_output(puts_output_1)
-
-    # Collect delta puts for following Friday
-    print('--- Collecting delta puts: Following Friday ---')
-    puts_output_2 = run_find_script(symbol, target_delta, count, skip_weeks=1)
-    columns_2, rows_2, metadata_2 = parse_table_output(puts_output_2)
-
     sections = []
-    for i, (cols, rows, meta, label) in enumerate([
-        (columns_1, rows_1, metadata_1, 'Next Friday'),
-        (columns_2, rows_2, metadata_2, 'Following Friday'),
-    ]):
+    for skip_weeks, label in ((0, 'Next Friday'), (1, 'Following Friday')):
+        print(f'--- Collecting delta puts: {label} ---')
+        puts_output = run_find_script(symbol, target_delta, count, skip_weeks=skip_weeks)
+        if puts_output is None:
+            print(f'  No data for {label}. Skipping.\n')
+            continue
+        columns, rows, metadata = parse_table_output(puts_output)
         if not rows:
             print(f'  No data rows found for {label}. Skipping.\n')
             continue
-        print(f'  Found {len(rows)} options for {label}')
+        expiration = metadata.get('expiration', '')
+        print(f'  Found {len(rows)} options for {label} ({expiration})')
         sections.append({
             'label': label,
-            'columns': cols,
+            'columns': columns,
             'rows': rows,
-            'metadata': meta,
+            'metadata': metadata,
         })
         print()
 
-    if not sections:
-        print('No delta puts data to upload.')
-        sys.exit(1)
-
-    # Collect ATM straddles
+    # Collect ATM straddles even when one put expiration is missing,
+    # so a holiday Friday does not leave the tab stale.
     print('--- Collecting ATM straddles ---')
     straddle_output = run_straddle_script(symbol)
     straddle_columns, straddle_rows, straddle_metadata = parse_straddle_output(straddle_output)
@@ -166,6 +157,10 @@ examples:
             'rows': straddle_rows,
             'metadata': straddle_metadata,
         }
+
+    if not sections and not straddle_section:
+        print('No data to upload.')
+        sys.exit(1)
 
     # Upload
     print('\n--- Uploading to Google Sheets ---')

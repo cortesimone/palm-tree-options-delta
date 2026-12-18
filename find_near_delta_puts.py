@@ -22,7 +22,12 @@ import sys
 from datetime import datetime, timedelta
 
 from config import config
-from utils.expiration import next_friday_skip_today, is_today_an_expiration, next_available_expiration
+from utils.expiration import (
+    next_friday_skip_today,
+    is_today_an_expiration,
+    next_available_expiration,
+    resolve_friday_expiration,
+)
 
 
 def get_stock_price(symbol):
@@ -205,6 +210,22 @@ examples:
         exp_date = exp_date + timedelta(weeks=1)
         exp_formatted = exp_date.strftime('%Y-%m-%d')
         exp_ymd = exp_date.strftime('%y%m%d')
+
+    # A calendar Friday can be an exchange holiday (Christmas, New Year,
+    # Good Friday). Snap to the listed expiration for that week.
+    if not args.exp_date:
+        try:
+            from atm_straddle import get_available_expirations
+            available = get_available_expirations(symbol)
+        except Exception as exc:
+            print(f'  Could not load listed expirations ({exc}). Using {exp_formatted}.')
+            available = None
+        resolved = resolve_friday_expiration(exp_date, available)
+        if resolved.date() != exp_date.date():
+            print(f'  {exp_formatted} is not a listed expiration — using {resolved:%Y-%m-%d}.')
+            exp_date = resolved
+            exp_formatted = exp_date.strftime('%Y-%m-%d')
+            exp_ymd = exp_date.strftime('%y%m%d')
 
     print(f'Fetching {symbol} spot price...')
     price = get_stock_price(symbol)
